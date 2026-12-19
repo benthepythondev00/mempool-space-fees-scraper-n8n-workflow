@@ -1,0 +1,11 @@
+[
+  {
+    "fastest_fee": 1,
+    "half_hour_fee": 1,
+    "hour_fee": 1,
+    "economy_fee": 1,
+    "minimum_fee": 1,
+    "source": "Mempool.space",
+    "scraped_at": "2026-12-19T20:04:48.994252+00:00"
+  }
+]

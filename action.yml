@@ -1,0 +1,76 @@
+name: Bitcoin Fee Pulse
+description: Run the Mempool Space Fees Scraper Apify Actor and save the fee snapshot, alert digest and state file.
+author: benthepythondev
+branding:
+  icon: activity
+  color: orange
+inputs:
+  apify_token:
+    description: Apify API token with permission to run Actors.
+    required: true
+  fastest_threshold:
+    description: Alert when fastest_fee reaches this many sat/vB. Set 0 to disable the threshold alert.
+    required: false
+    default: "10"
+  economy_threshold:
+    description: Alert when economy_fee reaches this many sat/vB. Set 0 to disable the threshold alert.
+    required: false
+    default: "2"
+  spike_multiplier:
+    description: Alert when fastest_fee is at least this multiple of the previous reading, from 1 to 100.
+    required: false
+    default: "1.5"
+  spike_min_delta:
+    description: Minimum increase in sat/vB required for a spike alert, from 0 to 100000.
+    required: false
+    default: "2"
+  cooldown_minutes:
+    description: Minutes to suppress repeat alerts with the same conditions, from 0 to 10080.
+    required: false
+    default: "120"
+  notify_first_run:
+    description: Send a baseline digest on the first run when no previous state exists, true or false.
+    required: false
+    default: "true"
+  state_file:
+    description: JSON file storing the last fee snapshot, last alert time and last alert conditions. Leave empty to skip state.
+    required: false
+    default: mempool-fees-state.json
+  output_path:
+    description: File path for the JSON array containing the saved fee snapshot row.
+    required: false
+    default: mempool-fees.json
+outputs:
+  alert:
+    description: Whether an alert fired on this run, true or false.
+    value: ${{ steps.run.outputs.alert }}
+  status:
+    description: Alert status, one of alert, ok, cooldown or no_results.
+    value: ${{ steps.run.outputs.status }}
+  fastest_fee:
+    description: Fastest recommended fee in sat/vB from the saved snapshot, empty when no row was returned.
+    value: ${{ steps.run.outputs.fastest_fee }}
+  digest:
+    description: Plain-text fee digest ready for Slack, email or a workflow summary.
+    value: ${{ steps.run.outputs.digest }}
+  output_path:
+    description: Path of the written JSON file.
+    value: ${{ steps.run.outputs.output_path }}
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      env:
+        APIFY_TOKEN: ${{ inputs.apify_token }}
+        MEMPOOL_FASTEST_THRESHOLD: ${{ inputs.fastest_threshold }}
+        MEMPOOL_ECONOMY_THRESHOLD: ${{ inputs.economy_threshold }}
+        MEMPOOL_SPIKE_MULTIPLIER: ${{ inputs.spike_multiplier }}
+        MEMPOOL_SPIKE_MIN_DELTA: ${{ inputs.spike_min_delta }}
+        MEMPOOL_COOLDOWN_MINUTES: ${{ inputs.cooldown_minutes }}
+        MEMPOOL_NOTIFY_FIRST_RUN: ${{ inputs.notify_first_run }}
+      run: |
+        python3 "${{ github.action_path }}/scripts/run_mempool_fees.py" \
+          --state-file "${{ inputs.state_file }}" \
+          --output "${{ inputs.output_path }}" \
+          --github-output "$GITHUB_OUTPUT"

@@ -1,0 +1,370 @@
+{
+  "name": "Monitor Bitcoin fees with n8n, Slack and Google Sheets",
+  "nodes": [
+    {
+      "parameters": {
+        "width": 600,
+        "height": 440,
+        "content": "## Bitcoin fee pulse\n\nRuns the [Mempool Space Fees Scraper](https://apify.com/benthepythondev/mempool-space-fees-scraper) Actor on a schedule, reads the five recommended Bitcoin fee tiers in sat/vB, and sends a Slack alert when fees cross a threshold or spike. Every valid snapshot is also appended to Google Sheets.\n\n**Who it is for:** Bitcoin traders, wallet and exchange operators, payment teams, treasury desks and automation builders who want a fee signal without maintaining a mempool.space API client.\n\n**How it works:** set thresholds, spike rules and cooldown below, attach an Apify token, run once to seed state, then activate the schedule. Last fees and alert cooldown live in n8n workflow static data, so no database is needed.\n\n**Requirements:** an Apify API token in a Header Auth credential named `Authorization: Bearer YOUR_APIFY_TOKEN`. Replace the Slack webhook and Google Sheet ID placeholders before activating.\n\nCosts come from Apify pay-per-event pricing on the Actor page. On 19 December 2026 the Store page listed the Actor from $2.40 per 1,000 results, with Free plan events of $0.00005 per run start and $0.003 per saved row. One snapshot is one row, so a run costs about $0.00305 plus platform usage on Free. Change the schedule interval if a 10-minute cadence costs more than the signal is worth."
+      },
+      "name": "Start here",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -740,
+        -380
+      ]
+    },
+    {
+      "parameters": {
+        "width": 420,
+        "height": 240,
+        "content": "### 1. Configure alerts\nEdit **Set alert settings**. `fastestThreshold` alerts when fastest_fee reaches that many sat/vB. `economyThreshold` does the same for economy_fee. `spikeMultiplier` and `spikeMinDelta` alert when fastest_fee jumps by both a factor and a minimum amount versus the previous run. `cooldownMinutes` suppresses repeat alerts with the same conditions. `notifyOnFirstRun` sends a baseline digest on the first run."
+      },
+      "name": "Configure alerts",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -140,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "width": 380,
+        "height": 220,
+        "content": "### 2. Authorize Apify\nCreate an **HTTP Request** credential of type **Header Auth** with header name `Authorization` and value `Bearer YOUR_APIFY_TOKEN`. Select it on **Run Mempool Space Fees Scraper**. The workflow JSON contains no token. The Actor is called synchronously through the run-sync endpoint, so it does not use the community Apify n8n node."
+      },
+      "name": "Authorize Apify",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        320,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "width": 420,
+        "height": 260,
+        "content": "### 3. Evaluate fees\nThe Code node ignores the Actor `no_results` marker, empty arrays and HTTP error responses, reads the first valid fee row, compares it with the last snapshot in workflow static data (`mempoolFeesState`), and emits one item with `alert`, `status`, `conditions`, a Slack digest and one Google Sheets row. Conditions are `first_run`, `fastest_threshold`, `economy_threshold` and `spike`. Same conditions inside `cooldownMinutes` are logged with status `cooldown` and skip Slack."
+      },
+      "name": "Alert logic notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        760,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "width": 460,
+        "height": 200,
+        "content": "### 4. Deliver results\n**Alert triggered?** posts to Slack only when `alert` is true. **Split fee rows** sends every valid snapshot, alert or not, to Google Sheets so you keep a fee history. Replace the Slack webhook URL in **Set alert settings** and the Google Sheet ID on **Append to Google Sheets**. Disable either destination node if you only need one."
+      },
+      "name": "Deliver results",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1220,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      },
+      "name": "Fee schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -440,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "mempool0000001",
+              "name": "fastestThreshold",
+              "value": 10,
+              "type": "number"
+            },
+            {
+              "id": "mempool0000002",
+              "name": "economyThreshold",
+              "value": 2,
+              "type": "number"
+            },
+            {
+              "id": "mempool0000003",
+              "name": "spikeMultiplier",
+              "value": 1.5,
+              "type": "number"
+            },
+            {
+              "id": "mempool0000004",
+              "name": "spikeMinDelta",
+              "value": 2,
+              "type": "number"
+            },
+            {
+              "id": "mempool0000005",
+              "name": "cooldownMinutes",
+              "value": 120,
+              "type": "number"
+            },
+            {
+              "id": "mempool0000006",
+              "name": "notifyOnFirstRun",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "mempool0000007",
+              "name": "slackWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE/WITH/YOUR/WEBHOOK",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Set alert settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -180,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/benthepythondev~mempool-space-fees-scraper/run-sync-get-dataset-items?timeout=300&format=json&clean=true",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ maxResults: 1 }) }}",
+        "options": {
+          "timeout": 300000,
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "name": "Run Mempool Space Fees Scraper",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        80,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const settings = $('Set alert settings').first().json;\nconst items = $input.all();\nconst clean = (value) => value === null || value === undefined ? '' : String(value).trim();\nconst parseNumber = (value) => {\n  if (value === null || value === undefined || typeof value === 'boolean' || value === '') return null;\n  const number = Number(value);\n  if (!Number.isFinite(number)) return null;\n  return Number.isInteger(number) ? number : Math.round(number * 10000) / 10000;\n};\nconst parseBool = (value, fallback) => {\n  if (typeof value === 'boolean') return value;\n  if (typeof value === 'string') {\n    const lowered = value.trim().toLowerCase();\n    if (['true', '1', 'yes', 'on'].includes(lowered)) return true;\n    if (['false', '0', 'no', 'off'].includes(lowered)) return false;\n  }\n  return fallback;\n};\nconst formatNumber = (value) => {\n  const number = parseNumber(value);\n  if (number === null) return '';\n  return Number.isInteger(number) ? String(number) : String(Math.round(number * 100) / 100);\n};\nconst rawRows = [];\nfor (const item of items) {\n  let entry = item && item.json !== undefined ? item.json : item;\n  if (entry && typeof entry === 'object' && !Array.isArray(entry) && ('body' in entry) && ('statusCode' in entry || 'headers' in entry)) {\n    if (Number(entry.statusCode) >= 400) continue;\n    entry = entry.body;\n  }\n  if (typeof entry === 'string') {\n    try { entry = JSON.parse(entry); } catch (error) { continue; }\n  }\n  if (entry && typeof entry === 'object' && entry.error) continue;\n  let rows = [];\n  if (Array.isArray(entry)) rows = entry;\n  else if (entry && typeof entry === 'object' && Array.isArray(entry.items)) rows = entry.items;\n  else if (entry && typeof entry === 'object' && Array.isArray(entry.data)) rows = entry.data;\n  else if (entry && typeof entry === 'object' && entry.status !== 'no_results') rows = [entry];\n  for (const row of rows) {\n    if (row && typeof row === 'object') rawRows.push(row);\n  }\n}\nlet current = null;\nfor (const row of rawRows) {\n  if (row.status === 'no_results' || row.error) continue;\n  const fastest = parseNumber(row.fastest_fee);\n  if (fastest === null) continue;\n  current = {\n    fastest_fee: fastest,\n    half_hour_fee: parseNumber(row.half_hour_fee),\n    hour_fee: parseNumber(row.hour_fee),\n    economy_fee: parseNumber(row.economy_fee),\n    minimum_fee: parseNumber(row.minimum_fee),\n    source: clean(row.source) || 'Mempool.space',\n    scraped_at: clean(row.scraped_at),\n  };\n  break;\n}\nif (!current) return [];\nconst fastestThreshold = Math.max(0, Number(settings.fastestThreshold) || 0);\nconst economyThreshold = Math.max(0, Number(settings.economyThreshold) || 0);\nconst spikeMultiplier = Math.max(1, Number(settings.spikeMultiplier) || 1.5);\nconst spikeMinDelta = Math.max(0, Number(settings.spikeMinDelta) || 0);\nconst cooldownMinutes = Math.max(0, Number(settings.cooldownMinutes) || 0);\nconst notifyFirstRun = parseBool(settings.notifyOnFirstRun, true);\nconst staticData = $getWorkflowStaticData('global');\nconst state = staticData.mempoolFeesState && typeof staticData.mempoolFeesState === 'object' ? staticData.mempoolFeesState : {};\nconst previous = state.last && typeof state.last === 'object' ? state.last : null;\nconst previousFastest = previous ? parseNumber(previous.fastest_fee) : null;\nconst now = new Date().toISOString();\nconst currentFastest = current.fastest_fee;\nlet delta = null;\nlet pct = null;\nif (previousFastest !== null && currentFastest !== null) {\n  delta = parseNumber(currentFastest - previousFastest);\n  if (previousFastest > 0) pct = Math.round((delta / previousFastest) * 10000) / 100;\n}\nconst conditions = [];\nif (previousFastest === null && notifyFirstRun) conditions.push('first_run');\nif (fastestThreshold > 0 && currentFastest !== null && currentFastest >= fastestThreshold) conditions.push('fastest_threshold');\nif (economyThreshold > 0 && current.economy_fee !== null && current.economy_fee >= economyThreshold) conditions.push('economy_threshold');\nif (previousFastest !== null && currentFastest !== null && previousFastest > 0 && currentFastest > previousFastest && currentFastest >= previousFastest * spikeMultiplier && (currentFastest - previousFastest) >= spikeMinDelta) conditions.push('spike');\nconst lastAlertAt = clean(state.lastAlertAt);\nconst lastConditions = Array.isArray(state.lastAlertConditions) ? state.lastAlertConditions : [];\nlet alert = false;\nlet suppressed = false;\nlet status = 'ok';\nif (conditions.length) {\n  let inCooldown = false;\n  if (lastAlertAt && cooldownMinutes > 0) {\n    const lastMs = Date.parse(lastAlertAt);\n    const nowMs = Date.parse(now);\n    if (Number.isFinite(lastMs) && Number.isFinite(nowMs)) {\n      const elapsed = (nowMs - lastMs) / 60000;\n      inCooldown = elapsed >= 0 && elapsed < cooldownMinutes;\n    }\n  }\n  const sameConditions = lastConditions.length === conditions.length && conditions.every((item) => lastConditions.includes(item));\n  if (inCooldown && sameConditions) {\n    suppressed = true;\n    status = 'cooldown';\n  } else {\n    alert = true;\n    status = 'alert';\n  }\n}\nstaticData.mempoolFeesState = {\n  last: { ...current, checked_at: now },\n  lastAlertAt: alert ? now : lastAlertAt,\n  lastAlertConditions: alert ? conditions : lastConditions,\n};\nconst sheetRow = {\n  checked_at: now,\n  fastest_fee: current.fastest_fee,\n  half_hour_fee: current.half_hour_fee,\n  hour_fee: current.hour_fee,\n  economy_fee: current.economy_fee,\n  minimum_fee: current.minimum_fee,\n  fastest_delta: delta,\n  fastest_change_pct: pct,\n  alert,\n  status,\n  conditions: conditions.join(', '),\n  source: current.source,\n  scraped_at: current.scraped_at,\n};\nlet subject = 'Bitcoin fee monitor: fastest ' + formatNumber(currentFastest) + ' sat/vB (no alert)';\nif (alert) subject = 'Bitcoin fee alert: fastest ' + formatNumber(currentFastest) + ' sat/vB (' + conditions.join(', ') + ')';\nelse if (status === 'cooldown') subject = 'Bitcoin fee monitor: fastest ' + formatNumber(currentFastest) + ' sat/vB (cooldown)';\nlet change = 'first reading';\nif (delta !== null) {\n  const sign = delta >= 0 ? '+' : '';\n  change = sign + formatNumber(delta) + ' sat/vB';\n  if (pct !== null) change += ' (' + (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%)';\n}\nconst digest = [\n  'Bitcoin fees (sat/vB)',\n  'fastest: ' + formatNumber(current.fastest_fee),\n  'half hour: ' + formatNumber(current.half_hour_fee),\n  'hour: ' + formatNumber(current.hour_fee),\n  'economy: ' + formatNumber(current.economy_fee),\n  'minimum: ' + formatNumber(current.minimum_fee),\n  'change: ' + change,\n  'conditions: ' + (conditions.length ? conditions.join(', ') : 'none'),\n  'checked: ' + now,\n  'source: ' + current.source,\n  'Powered by https://apify.com/benthepythondev/mempool-space-fees-scraper',\n].join('\\n');\nreturn [{\n  json: {\n    ...sheetRow,\n    conditions,\n    suppressed,\n    subject,\n    digest,\n    slackWebhookUrl: clean(settings.slackWebhookUrl),\n    fees: [sheetRow],\n  },\n}];"
+      },
+      "name": "Evaluate fee alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        380,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "mempool-if-1",
+              "leftValue": "={{ $json.alert }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Alert triggered?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"text\": {{ JSON.stringify($json.subject + '\\n\\n' + $json.digest) }}\n}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "name": "Send Slack digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        980,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "fees",
+        "options": {}
+      },
+      "name": "Split fee rows",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        700,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Bitcoin Fees"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "name": "Append to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        980,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Fee schedule": {
+      "main": [
+        [
+          {
+            "node": "Set alert settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set alert settings": {
+      "main": [
+        [
+          {
+            "node": "Run Mempool Space Fees Scraper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Mempool Space Fees Scraper": {
+      "main": [
+        [
+          {
+            "node": "Evaluate fee alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate fee alert": {
+      "main": [
+        [
+          {
+            "node": "Alert triggered?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Split fee rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert triggered?": {
+      "main": [
+        [
+          {
+            "node": "Send Slack digest",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Split fee rows": {
+      "main": [
+        [
+          {
+            "node": "Append to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "bitcoin-fee-pulse-v1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

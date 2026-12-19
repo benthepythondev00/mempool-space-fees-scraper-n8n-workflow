@@ -1,0 +1,35 @@
+# Bitcoin Fee Pulse with n8n
+
+> Importable n8n workflow and GitHub Action that run the Mempool Space Fees Scraper Apify Actor on a schedule, read the five recommended Bitcoin fee tiers in sat/vB, alert on configurable thresholds or spikes with a cooldown, and send a Slack digest with optional Google Sheets history.
+
+## Key facts
+
+- Workflow file: `workflows/bitcoin-fee-pulse.json`
+- Actor: https://apify.com/benthepythondev/mempool-space-fees-scraper
+- Business: apify, publisher benthepythondev
+- Purpose: monitor Bitcoin transaction fee tiers and alert when fees cross thresholds or spike
+- Outputs: fastest_fee, half_hour_fee, hour_fee, economy_fee, minimum_fee, fastest_delta, fastest_change_pct, alert, status, conditions, checked_at, source, scraped_at
+- Alert conditions: first_run, fastest_threshold, economy_threshold, spike
+- State: keyed under `mempoolFeesState` in n8n workflow static data or a JSON state file with `last`, `lastAlertAt` and `lastAlertConditions`
+- Local settings: fastestThreshold (default 10 sat/vB), economyThreshold (default 2 sat/vB), spikeMultiplier (default 1.5), spikeMinDelta (default 2), cooldownMinutes (default 120), notifyOnFirstRun (default true)
+- Deliveries: Slack incoming webhook on alerts, Google Sheets append for every valid snapshot, or a JSON file plus digest from the GitHub Action
+- Credentials: one Apify API token in a Header Auth credential. No mempool.space API key, login, cookie, proxy, database or LLM key.
+- Empty runs: the workflow HTTP node sets `neverError` and the Code node and runner ignore `no_results` markers, empty arrays and HTTP errors; the Action writes `[]` with status `no_results`
+- Price: Apify pay-per-event billing on the Actor page. On 19 December 2026 the Store page listed the Actor from $2.40 per 1,000 results; Free plan event prices were $0.00005 per run start and $0.003 per saved result.
+
+## Files
+
+- [README.md](https://github.com/benthepythondev00/mempool-space-fees-scraper-n8n-workflow/blob/main/README.md): setup, alert settings, output fields, cost and FAQ
+- [bitcoin-fee-pulse.json](https://github.com/benthepythondev00/mempool-space-fees-scraper-n8n-workflow/blob/main/workflows/bitcoin-fee-pulse.json): importable n8n workflow
+- [action.yml](https://github.com/benthepythondev00/mempool-space-fees-scraper-n8n-workflow/blob/main/action.yml): composite GitHub Action
+- [run_mempool_fees.py](https://github.com/benthepythondev00/mempool-space-fees-scraper-n8n-workflow/blob/main/scripts/run_mempool_fees.py): standard-library Python runner
+- [real-run.json](https://github.com/benthepythondev00/mempool-space-fees-scraper-n8n-workflow/blob/main/examples/real-run.json): one real fee row from the live Actor run on 19 December 2026
+
+## Links
+
+- Mempool Space Fees Scraper Actor: https://apify.com/benthepythondev/mempool-space-fees-scraper
+- Apify Actor runs API: https://docs.apify.com/api/v2/act-runs-post
+- n8n HTTP Request node: https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest/
+- GitHub Action metadata syntax: https://docs.github.com/en/actions/sharing-automations/creating-actions/metadata-syntax-for-github-actions
+- Mempool Open Source Project license: https://github.com/mempool/mempool/blob/master/LICENSE
+- Mempool trademark policy: https://mempool.space/trademark-policy
